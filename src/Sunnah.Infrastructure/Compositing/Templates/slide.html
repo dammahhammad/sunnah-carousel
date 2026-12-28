@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="{{lang}}" dir="{{dir}}">
+<head>
+<meta charset="utf-8">
+<!-- Web fonts load over the network. To render offline, drop the font files next to this template and switch to @font-face. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500&display=block" rel="stylesheet">
+<style>
+  :root { --ink: #2d2620; --muted: #6b5a48; --paper: 244, 237, 224; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1080px; height: 1350px; overflow: hidden; background: rgb(var(--paper)); }
+  body { position: relative; font-family: 'Cormorant Garamond', Georgia, serif; color: var(--ink); }
+  /* Cormorant's default old-style 1 looks like a capital I. "!important" because the font shorthands below reset this. */
+  .panel > * { font-variant-numeric: lining-nums !important; }
+
+  .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* The style prompt keeps the upper half of every background empty; this veil adds contrast there. */
+  .veil { position: absolute; inset: 0;
+          background: linear-gradient(to bottom, rgba(var(--paper), .90) 0%, rgba(var(--paper), .78) 48%, rgba(var(--paper), 0) 72%); }
+
+  .panel { position: absolute; top: 104px; left: 100px; right: 100px; max-height: 780px; overflow: hidden;
+           display: flex; flex-direction: column; gap: 30px; }
+  .headline { font: 500 30px/1.35 Inter, system-ui, sans-serif; color: var(--muted); }
+  .body { font-size: 48px; line-height: 1.42; font-weight: 500; white-space: pre-line; }
+  .footnote { font: 400 24px/1.4 Inter, system-ui, sans-serif; color: var(--muted); }
+  .headline:empty, .footnote:empty { display: none; }
+
+  .role-hook .panel { top: 0; bottom: 0; max-height: none; justify-content: center; padding-bottom: 520px; }
+  .role-hook .body { font-size: 78px; line-height: 1.15; font-weight: 600; text-align: center; }
+
+  .role-reflection .headline { font-size: 24px; letter-spacing: .22em; text-transform: uppercase; }
+  .role-reflection .body { font-style: italic; }
+
+  .role-source .headline { font: 600 56px/1.2 'Cormorant Garamond', Georgia, serif; color: var(--ink); }
+  .role-source .body { font-size: 44px; }
+
+  .counter { position: absolute; bottom: 56px; inset-inline-end: 72px; font: 500 24px Inter, system-ui, sans-serif;
+             color: rgb(var(--paper)); text-shadow: 0 1px 6px rgba(0, 0, 0, .4); }
+</style>
+</head>
+<body class="role-{{role}}">
+  <img class="bg" id="bg" src="{{background}}" alt="">
+  <div class="veil"></div>
+  <main class="panel" id="panel">
+    <div class="headline">{{headline}}</div>
+    <div class="body" id="body">{{body}}</div>
+    <div class="footnote">{{footnote}}</div>
+  </main>
+  <div class="counter">{{position}} / {{total}}</div>
+<script>
+  // Called by the compositor once fonts are ready. Shrinks long text until it fits; false if the background is missing.
+  window.prepareSlide = () => {
+    const bg = document.getElementById('bg');
+    if (!bg.complete || bg.naturalWidth === 0) return false;
+
+    const panel = document.getElementById('panel');
+    const body = document.getElementById('body');
+    let size = parseFloat(getComputedStyle(body).fontSize);
+    while (panel.scrollHeight > panel.clientHeight + 1 && size > 26) {
+      size -= 1;
+      body.style.fontSize = size + 'px';
+    }
+    return true;
+  };
+</script>
+</body>
+</html>
