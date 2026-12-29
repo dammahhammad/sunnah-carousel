@@ -125,4 +125,3 @@ Publishing         → Published | Failed
 - **Backups.** The database is the only record of which hadith were used. How will it be backed up?
 - **Image model.** `gemini-3.1-flash-lite-image` replaced Imagen, which Google shut down in August 2026. Is its quality good enough? It has no setting that forbids people, so that rests on the prompt and the approver.
 - **Buffer uploads.** The upload response format is taken from the docs and has not been seen for real.
-- **.NET 10.** When to move?

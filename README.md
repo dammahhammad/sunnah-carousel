@@ -8,7 +8,7 @@ Each carousel has four or five 1080×1350 slides: a hook, the hadith word for wo
 
 ## Quick start
 
-You need the .NET 9 SDK, PowerShell 7, the `dotnet-ef` 9.x tool, and PostgreSQL 17 or later (installed, or in Docker with the compose file).
+You need the .NET 10 SDK (in Visual Studio, that means 2026 or later), PowerShell 7, the `dotnet-ef` 10.x tool, and PostgreSQL 17 or later (installed, or in Docker with the compose file).
 
 1. **Start the database.**
    With Docker, first create a `.env` file next to `docker-compose.yml` containing `POSTGRES_PASSWORD=` and a password of your own. Git ignores that file.
@@ -25,7 +25,7 @@ You need the .NET 9 SDK, PowerShell 7, the `dotnet-ef` 9.x tool, and PostgreSQL 
    ```
 3. **Install the browser that renders slides.** Once per machine.
    ```
-   pwsh src/Sunnah.Api/bin/Debug/net9.0/playwright.ps1 install chromium
+   pwsh src/Sunnah.Api/bin/Debug/net10.0/playwright.ps1 install chromium
    ```
 4. **Set the secrets** listed under [Configuration](#configuration). The app refuses to start while one is missing. The migration in the next step only needs the connection string.
 5. **Create and apply the first migration.** Skip the first command if `src/Sunnah.Infrastructure/Persistence/Migrations` already exists.
