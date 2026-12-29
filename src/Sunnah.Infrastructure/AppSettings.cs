@@ -9,6 +9,8 @@ namespace Sunnah.Infrastructure;
 /// </summary>
 public sealed class AppSettings
 {
+    public AppMode AppMode { get; set; }
+
     [ValidateObjectMembers] public PostgresSettings Postgres { get; set; } = new();
 
     [ValidateObjectMembers] public SunnahSourceSettings SunnahSource { get; set; } = new();
@@ -20,6 +22,12 @@ public sealed class AppSettings
     [ValidateObjectMembers] public TelegramSettings Telegram { get; set; } = new();
 
     [ValidateObjectMembers] public BufferSettings Buffer { get; set; } = new();
+}
+
+public enum AppMode
+{
+    Development,
+    Production
 }
 
 public sealed class PostgresSettings

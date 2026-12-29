@@ -88,6 +88,7 @@ Publishing         → Published | Failed
 
 ### Recovery
 
+- Jobs only run when `AppMode` is `Production`; the default is `Development`. While they are off, the app still listens to Telegram, and anything queued waits. When jobs are turned on, a missed daily run starts at once and unfinished jobs continue.
 - Failed jobs are retried by Hangfire. When retries run out, the draft fails and the approver is told.
 - Every 15 minutes, a sweeper resumes drafts that haven't moved for 30 minutes. A draft stuck in `Drafting` is failed instead.
 

@@ -75,7 +75,6 @@ public static class DependencyInjection
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
             .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(connectionString), new PostgreSqlStorageOptions { SchemaName = "hangfire" }));
-        services.AddHangfireServer();
         services.AddScoped<IJobQueue, HangfireJobQueue>();
 
         return services;

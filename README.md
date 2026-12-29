@@ -33,10 +33,11 @@ You need the .NET 10 SDK (in Visual Studio, that means 2026 or later), PowerShel
    dotnet ef migrations add Initial --project src/Sunnah.Infrastructure --startup-project src/Sunnah.Api --output-dir Persistence/Migrations
    dotnet ef database update --project src/Sunnah.Infrastructure --startup-project src/Sunnah.Api
    ```
-6. **Run it,** open <https://localhost:7299/hangfire>, and trigger `daily-carousel`.
+6. **Run it** and open <https://localhost:7299/hangfire>. Jobs are off by default, so nothing is generated and nothing costs money.
    ```
    dotnet run --project src/Sunnah.Api
    ```
+   To make a carousel, set `AppMode` to `Production` in [appsettings.json](src/Sunnah.Api/appsettings.json), restart, and trigger `daily-carousel`. In `Production`, a daily run missed today starts by itself, and unfinished jobs continue. Set it back to `Development` afterwards.
 
 ## Configuration
 
@@ -83,6 +84,8 @@ They are read into the [AppSettings](src/Sunnah.Infrastructure/AppSettings.cs) c
 | `Telegram:ApproverUserId` | Your numeric Telegram user ID; only this account can approve |
 | `Buffer:AccessToken`, `Buffer:OrganizationId`, `Buffer:ChannelId` | Buffer. The queries that list the IDs are in the comments on `BufferSettings` in `AppSettings.cs` |
 
+`AppMode` is `Development` (no jobs run) or `Production`. **A server must set it to `Production`**, for example with the environment variable `AppMode=Production`, or nothing is ever posted.
+
 The daily time (`Carousel:Cron`, `Carousel:TimeZone`) and other non-secret settings are in [appsettings.json](src/Sunnah.Api/appsettings.json). The default is 06:00 UTC. `SunnahSource:Collections` there lists the hadith collections to pick from; remove a line to stop using one. So is each service's address (`BaseUrl`, `GraphqlUrl`, `UploadUrl`); the same name in user secrets overrides it.
 
 ## Commands
@@ -97,7 +100,7 @@ The daily time (`Carousel:Cron`, `Carousel:TimeZone`) and other non-secret setti
 |---|---|
 | `GET /drafts` | Lists the latest drafts, newest first (`?limit=`, 30 by default, at most 100) |
 | `GET /drafts/{id}` | One draft with its text, slides and change requests. Image links last 15 minutes |
-| `POST /drafts/today` | Starts today's run now |
+| `POST /drafts/today` | Queues today's run. It waits while jobs are off |
 
 These only answer requests from the same machine. In development, `/scalar` shows their docs and lets you try them.
 

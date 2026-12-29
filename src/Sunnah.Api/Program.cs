@@ -18,6 +18,9 @@ builder.Services
     .AddApplication(builder.Configuration)
     .AddInfrastructure(builder.Configuration);
 
+var runJobs = builder.Configuration.Get<AppSettings>()?.AppMode == AppMode.Production;
+if (runJobs) builder.Services.AddHangfireServer();
+
 builder.Services.AddOpenApi();
 builder.Services.AddDraftEndpoints();
 builder.Services.AddProblemDetails();
@@ -64,5 +67,6 @@ if (app.Environment.IsDevelopment())
 app.UseHangfireDashboard("/hangfire");
 
 app.Services.RegisterRecurringJobs();
+if (!runJobs) app.Logger.LogWarning("Jobs are off: anything queued waits until AppMode is Production.");
 
 app.Run();

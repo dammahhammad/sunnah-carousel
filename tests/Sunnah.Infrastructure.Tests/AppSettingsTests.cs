@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Options;
 using Sunnah.Application.Abstractions;
@@ -79,6 +80,17 @@ public class AppSettingsTests
         image.Error.Message.Should().Be("Gemini returned 429: You exceeded your current quota");
         gemini.Urls.Should().ContainSingle();
     }
+
+    [Fact]
+    public void Jobs_stay_off_unless_the_mode_is_production()
+    {
+        new AppSettings().AppMode.Should().Be(AppMode.Development);
+        Load(Secrets.Replace("\"Postgres\"", "\"AppMode\": \"Production\", \"Postgres\"")).AppMode.Should().Be(AppMode.Production);
+    }
+
+    [Fact]
+    public void Registering_the_services_does_not_start_a_job_server() =>
+        Services(Secrets).Count(s => s.ServiceType == typeof(IHostedService)).Should().Be(1, "only the Telegram poller runs by default");
 
     private static AppSettings Load(string json)
     {
