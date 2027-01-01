@@ -33,6 +33,8 @@ public class RepositoryQueryTests
         await new InboundMessageStore(db).ExistsAsync("telegram", "1", ct);
 
         database.Commands.Should().HaveCount(8);
+        database.Commands[4].Should().Contain("rejected_hadith_keys", "a rejected hadith must not come back");
+        database.Commands[5].Should().Contain("'HadithRejected'").And.Contain("approval_message_id IS NULL");
         database.Commands[6].Should().Contain("ORDER BY").And.Contain("LIMIT").And.NotContain("slides");
     }
 

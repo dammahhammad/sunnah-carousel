@@ -69,6 +69,57 @@ public class ProcessApprovalReplyHandlerTests
     }
 
     [Fact]
+    public async Task Accepting_the_hadith_starts_the_storyboard()
+    {
+        var draft = TestDrafts.PendingHadithApproval();
+        _drafts.GetAsync(draft.Id, Arg.Any<CancellationToken>()).Returns(draft);
+
+        await _handler.HandleAsync(Button(new ApprovalPayload(ApprovalAction.AcceptHadith, draft.Id, 1).Format()), CancellationToken.None);
+
+        draft.Status.Should().Be(DraftStatus.Drafting);
+        _jobs.Received(1).EnqueueStoryboard(draft.Id);
+    }
+
+    [Fact]
+    public async Task Rejecting_the_hadith_asks_for_another_and_generates_nothing()
+    {
+        var draft = TestDrafts.PendingHadithApproval();
+        _drafts.GetAsync(draft.Id, Arg.Any<CancellationToken>()).Returns(draft);
+
+        await _handler.HandleAsync(Button(new ApprovalPayload(ApprovalAction.RejectHadith, draft.Id, 1).Format()), CancellationToken.None);
+
+        draft.Status.Should().Be(DraftStatus.HadithRejected);
+        _jobs.Received(1).EnqueueHadithApproval(draft.Id);
+        _jobs.DidNotReceiveWithAnyArgs().EnqueueStoryboard(default);
+    }
+
+    [Fact]
+    public async Task Tapping_a_hadith_button_twice_acts_once()
+    {
+        var draft = TestDrafts.PendingHadithApproval();
+        _drafts.GetAsync(draft.Id, Arg.Any<CancellationToken>()).Returns(draft);
+        var accept = new ApprovalPayload(ApprovalAction.AcceptHadith, draft.Id, 1).Format();
+
+        await _handler.HandleAsync(Button(accept), CancellationToken.None);
+        await _handler.HandleAsync(Button(accept, updateId: "2"), CancellationToken.None);
+
+        _jobs.Received(1).EnqueueStoryboard(draft.Id);
+        await _approval.Received(1).SendNoticeAsync(Arg.Is<string>(s => s.Contains("already been decided")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_text_reply_to_a_hadith_points_to_the_buttons()
+    {
+        var draft = TestDrafts.PendingHadithApproval();
+        _drafts.GetByApprovalMessageIdAsync("50", Arg.Any<CancellationToken>()).Returns(draft);
+
+        await _handler.HandleAsync(Text("too sensitive", replyTo: "50"), CancellationToken.None);
+
+        draft.Status.Should().Be(DraftStatus.PendingHadithApproval);
+        await _approval.Received(1).SendNoticeAsync(Arg.Is<string>(s => s.Contains("button")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Text_reply_requests_a_revision()
     {
         var draft = TestDrafts.PendingApproval();

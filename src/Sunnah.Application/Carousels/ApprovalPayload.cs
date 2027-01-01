@@ -3,36 +3,29 @@ using System.Globalization;
 
 namespace Sunnah.Application.Carousels;
 
-public enum ApprovalAction { Approve, Reject }
+/// <summary>The values are the letters sent to Telegram, so changing one breaks buttons already in the chat.</summary>
+public enum ApprovalAction { Approve = 'A', Reject = 'R', AcceptHadith = 'H', RejectHadith = 'N' }
 
 /// <summary>
-/// What an Approve/Reject button carries: <c>A:{draftId}:{revision}</c>. At most 47 bytes, inside Telegram's
-/// 64-byte callback limit. The revision makes taps on an older preview detectable.
+/// What a button carries: <c>A:{draftId}:{version}</c>. At most 47 bytes, inside Telegram's 64-byte callback limit.
+/// The version is the preview's revision, or the hadith's attempt, and makes taps on an older message detectable.
 /// </summary>
-public sealed record ApprovalPayload(ApprovalAction Action, Guid DraftId, int Revision)
+public sealed record ApprovalPayload(ApprovalAction Action, Guid DraftId, int Version)
 {
     public const int MaxBytes = 64;
 
-    public string Format() => $"{(Action == ApprovalAction.Approve ? 'A' : 'R')}:{DraftId:N}:{Revision.ToString(CultureInfo.InvariantCulture)}";
+    public string Format() => $"{(char)Action}:{DraftId:N}:{Version.ToString(CultureInfo.InvariantCulture)}";
 
     public static bool TryParse(string? value, [NotNullWhen(true)] out ApprovalPayload? payload)
     {
         payload = null;
-        var parts = value?.Split(':');
-        if (parts is not { Length: 3 }) return false;
-
-        ApprovalAction? action = parts[0] switch
-        {
-            "A" => ApprovalAction.Approve,
-            "R" => ApprovalAction.Reject,
-            _ => null,
-        };
-        if (action is null
-            || !Guid.TryParseExact(parts[1], "N", out var draftId)
-            || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var revision))
+        if (value?.Split(':') is not [[var code], var id, var number]
+            || !Enum.IsDefined((ApprovalAction)code)
+            || !Guid.TryParseExact(id, "N", out var draftId)
+            || !int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var version))
             return false;
 
-        payload = new ApprovalPayload(action.Value, draftId, revision);
+        payload = new ApprovalPayload((ApprovalAction)code, draftId, version);
         return true;
     }
 }

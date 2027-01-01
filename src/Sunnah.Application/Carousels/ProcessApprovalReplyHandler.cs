@@ -1,12 +1,13 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Sunnah.Application.Abstractions;
+using Sunnah.Domain.Carousels;
 using Sunnah.Domain.Common;
 
 namespace Sunnah.Application.Carousels;
 
 /// <summary>
-/// Approve, reject or revise from a reply. The inbox row and the draft change commit together, so a redelivered
+/// Accept or reject a hadith, or approve, reject or revise a preview, from a reply. The inbox row and the draft change commit together, so a redelivered
 /// update is either skipped or, if the first try rolled back, processed cleanly once.
 /// </summary>
 public sealed class ProcessApprovalReplyHandler(
@@ -53,16 +54,15 @@ public sealed class ProcessApprovalReplyHandler(
         var draft = await drafts.GetAsync(payload.DraftId, ct);
         if (draft is null) return new(null, Notices.UnknownButton);
 
-        if (payload.Action == ApprovalAction.Reject)
+        (Result Decision, string Notice, Action? AfterCommit) tap = payload.Action switch
         {
-            var rejected = draft.Reject(payload.Revision);
-            return new(draft.Id, rejected.IsSuccess ? Notices.Rejected : rejected.Error.Message);
-        }
-
-        var approved = draft.Approve(payload.Revision);
-        return approved.IsSuccess
-            ? new(draft.Id, Notices.Approved, () => jobs.EnqueuePublish(draft.Id))
-            : new(draft.Id, approved.Error.Message);
+            ApprovalAction.AcceptHadith => (draft.AcceptHadith(payload.Version), Notices.HadithAccepted, () => jobs.EnqueueStoryboard(draft.Id)),
+            ApprovalAction.RejectHadith => (draft.RejectHadith(payload.Version), Notices.HadithRejected, () => jobs.EnqueueHadithApproval(draft.Id)),
+            ApprovalAction.Approve => (draft.Approve(payload.Version), Notices.Approved, () => jobs.EnqueuePublish(draft.Id)),
+            ApprovalAction.Reject => (draft.Reject(payload.Version), Notices.Rejected, null),
+            _ => throw new InvalidOperationException($"Unhandled button action {payload.Action}."),
+        };
+        return tap.Decision.IsSuccess ? new(draft.Id, tap.Notice, tap.AfterCommit) : new(draft.Id, tap.Decision.Error.Message);
     }
 
     private async Task<ReplyOutcome> HandleTextAsync(ProcessApprovalReplyCommand command, CancellationToken ct)
@@ -71,6 +71,8 @@ public sealed class ProcessApprovalReplyHandler(
         if (text.Length == 0 || text.StartsWith('/')) return new(null, Notices.Help); // /start and other bot commands
 
         var draft = command.ContextMessageId is { } replyTo ? await drafts.GetByApprovalMessageIdAsync(replyTo, ct) : null;
+        if (draft is { Status: DraftStatus.PendingHadithApproval }) return new(draft.Id, Notices.HadithNeedsAButton);
+
         draft ??= await drafts.GetLatestPendingAsync(ct);
         if (draft is null) return new(null, Notices.NothingPending);
 

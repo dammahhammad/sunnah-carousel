@@ -12,7 +12,6 @@ namespace Sunnah.Application.Carousels;
 public sealed class SweepStuckDraftsHandler(
     ICarouselDraftRepository drafts,
     IJobQueue jobs,
-    FailDraftHandler failDraft,
     TimeProvider time,
     ILogger<SweepStuckDraftsHandler> logger)
 {
@@ -25,8 +24,12 @@ public sealed class SweepStuckDraftsHandler(
             logger.LogWarning("Draft {DraftId} stuck in {Status}; resuming", draft.Id, draft.Status);
             switch (draft.Status)
             {
+                case DraftStatus.PendingHadithApproval: // only ones that were never sent
+                case DraftStatus.HadithRejected:
+                    jobs.EnqueueHadithApproval(draft.Id);
+                    break;
                 case DraftStatus.Drafting:
-                    await failDraft.HandleAsync(draft.Id, "It never got past storyboarding.", ct);
+                    jobs.EnqueueStoryboard(draft.Id);
                     break;
                 case DraftStatus.GeneratingAssets:
                     jobs.EnqueueGenerateAssets(draft.Id);

@@ -7,6 +7,11 @@ public class DraftTransitionsTests
     // Written out independently of the implementation's table, from docs/spec.md.
     private static readonly HashSet<(DraftStatus From, DraftStatus To)> Expected =
     [
+        (DraftStatus.PendingHadithApproval, DraftStatus.Drafting),
+        (DraftStatus.PendingHadithApproval, DraftStatus.HadithRejected),
+        (DraftStatus.PendingHadithApproval, DraftStatus.Failed),
+        (DraftStatus.HadithRejected, DraftStatus.PendingHadithApproval),
+        (DraftStatus.HadithRejected, DraftStatus.Failed),
         (DraftStatus.Drafting, DraftStatus.GeneratingAssets),
         (DraftStatus.Drafting, DraftStatus.Failed),
         (DraftStatus.GeneratingAssets, DraftStatus.PendingApproval),

@@ -5,10 +5,13 @@ namespace Sunnah.Application.Tests;
 
 public class ApprovalPayloadTests
 {
-    [Fact]
-    public void Round_trips_and_fits_Telegram_callback_limit()
+    public static TheoryData<ApprovalAction> Actions() => [.. Enum.GetValues<ApprovalAction>()];
+
+    [Theory]
+    [MemberData(nameof(Actions))]
+    public void Round_trips_and_fits_Telegram_callback_limit(ApprovalAction action)
     {
-        var payload = new ApprovalPayload(ApprovalAction.Reject, Guid.NewGuid(), 123);
+        var payload = new ApprovalPayload(action, Guid.NewGuid(), 123);
 
         var text = payload.Format();
 

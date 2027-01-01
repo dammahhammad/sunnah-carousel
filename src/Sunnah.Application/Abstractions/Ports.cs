@@ -42,6 +42,9 @@ public interface IObjectStorage
 
 public interface IApprovalChannel
 {
+    /// <summary>Sends the hadith with Accept/Reject buttons, before anything is generated; returns the message's id.</summary>
+    Task<Result<string>> SendHadithForApprovalAsync(HadithApprovalRequest request, CancellationToken ct);
+
     /// <summary>Sends the preview with Approve/Reject buttons; returns the id of the message that carries the buttons.</summary>
     Task<Result<string>> SendForApprovalAsync(ApprovalRequest request, CancellationToken ct);
 
@@ -61,6 +64,8 @@ public sealed record ImageData(byte[] Bytes, string ContentType);
 
 public sealed record SlideRenderModel(
     SlideRole Role, int Index, int Total, string? Headline, string Body, string? Footnote, Uri BackgroundUrl);
+
+public sealed record HadithApprovalRequest(Guid DraftId, int Attempt, Hadith Hadith, int SlideCount);
 
 public sealed record ApprovalRequest(
     Guid DraftId, int Revision, IReadOnlyList<Uri> SlideUrls, string Caption, string CitationDisplay);

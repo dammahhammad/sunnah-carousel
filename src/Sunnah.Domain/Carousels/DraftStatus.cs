@@ -2,6 +2,8 @@ namespace Sunnah.Domain.Carousels;
 
 public enum DraftStatus
 {
+    PendingHadithApproval,
+    HadithRejected,
     Drafting,
     GeneratingAssets,
     PendingApproval,
