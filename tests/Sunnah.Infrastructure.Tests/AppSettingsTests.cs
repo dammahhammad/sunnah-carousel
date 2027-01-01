@@ -20,7 +20,8 @@ public class AppSettingsTests
           "Gemini": { "ApiKey": "g" },
           "R2": { "AccountId": "a", "AccessKeyId": "k", "SecretAccessKey": "x", "Bucket": "b" },
           "Telegram": { "BotToken": "t", "ApproverUserId": 42 },
-          "Buffer": { "AccessToken": "t", "OrganizationId": "o", "ChannelId": "c" }
+          "Buffer": { "AccessToken": "t", "OrganizationId": "o", "ChannelId": "c" },
+          "Auth0": { "Domain": "tenant.eu.auth0.com", "ClientId": "i" }
         }
         """;
 
@@ -54,7 +55,19 @@ public class AppSettingsTests
             "'AppSettings.Telegram' members: 'ApproverUserId'",
             "'AppSettings.Buffer' members: 'AccessToken'",
             "'AppSettings.Buffer' members: 'OrganizationId'",
-            "'AppSettings.Buffer' members: 'ChannelId'");
+            "'AppSettings.Buffer' members: 'ChannelId'",
+            "'AppSettings.Auth0' members: 'Domain'",
+            "'AppSettings.Auth0' members: 'ClientId'");
+    }
+
+    [Theory]
+    [InlineData("https://tenant.eu.auth0.com")]
+    [InlineData("tenant.eu.auth0.com/")]
+    public void The_auth0_domain_must_be_a_bare_host_name(string domain)
+    {
+        var load = () => Load(Secrets.Replace("tenant.eu.auth0.com", domain));
+
+        load.Should().Throw<OptionsValidationException>().WithMessage("*without https://*");
     }
 
     [Fact]

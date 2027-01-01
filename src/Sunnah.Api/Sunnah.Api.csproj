@@ -7,6 +7,7 @@
     <ProjectReference Include="..\Sunnah.Infrastructure\Sunnah.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Auth0.AspNetCore.Authentication" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Scalar.AspNetCore" />

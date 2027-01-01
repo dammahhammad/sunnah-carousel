@@ -1,5 +1,4 @@
 using Hangfire;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Npgsql;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -18,9 +17,11 @@ builder.Services
     .AddApplication(builder.Configuration)
     .AddInfrastructure(builder.Configuration);
 
-var runJobs = builder.Configuration.Get<AppSettings>()?.AppMode == AppMode.Production;
+var settings = builder.Configuration.Get<AppSettings>() ?? new AppSettings();
+var runJobs = settings.AppMode == AppMode.Production;
 if (runJobs) builder.Services.AddHangfireServer();
 
+builder.Services.AddLogin(settings.Auth0);
 builder.Services.AddOpenApi();
 builder.Services.AddDraftEndpoints();
 builder.Services.AddProblemDetails();
@@ -51,20 +52,18 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseSerilogRequestLogging();
+app.UseAuthentication();
+app.UseAuthorization();
 
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
-
+app.MapHealth();
 app.MapDraftEndpoints();
+app.MapDashboard();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference(); // API docs at /scalar
 }
-
-// Local requests only (Hangfire's default). Put it behind real auth before exposing the app.
-app.UseHangfireDashboard("/hangfire");
 
 app.Services.RegisterRecurringJobs();
 if (!runJobs) app.Logger.LogWarning("Jobs are off: anything queued waits until AppMode is Production.");

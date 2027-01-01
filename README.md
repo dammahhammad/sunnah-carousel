@@ -27,13 +27,13 @@ You need the .NET 10 SDK (in Visual Studio, that means 2026 or later), PowerShel
    ```
    pwsh src/Sunnah.Api/bin/Debug/net10.0/playwright.ps1 install chromium
    ```
-4. **Set the secrets** listed under [Configuration](#configuration). The app refuses to start while one is missing. The migration in the next step only needs the connection string.
+4. **Set up the login** as described under [Login](#login), and **set the secrets** listed under [Configuration](#configuration). The app refuses to start while one is missing. The migration in the next step only needs the connection string.
 5. **Create and apply the first migration.** Skip the first command if `src/Sunnah.Infrastructure/Persistence/Migrations` already exists.
    ```
    dotnet ef migrations add Initial --project src/Sunnah.Infrastructure --startup-project src/Sunnah.Api --output-dir Persistence/Migrations
    dotnet ef database update --project src/Sunnah.Infrastructure --startup-project src/Sunnah.Api
    ```
-6. **Run it** and open <https://localhost:7299/hangfire>. Jobs are off by default, so nothing is generated and nothing costs money.
+6. **Run it**, open <https://localhost:7299> and sign in. Use the `https` address; sign-in does not work over `http`. Jobs are off by default, so nothing is generated and nothing costs money.
    ```
    dotnet run --project src/Sunnah.Api
    ```
@@ -68,6 +68,10 @@ Keys and the connection string go in user secrets, never in `appsettings.json`. 
     "AccessToken": "",
     "OrganizationId": "",
     "ChannelId": ""
+  },
+  "Auth0": {
+    "Domain": "your-tenant.eu.auth0.com",
+    "ClientId": ""
   }
 }
 ```
@@ -83,10 +87,29 @@ They are read into the [AppSettings](src/Sunnah.Infrastructure/AppSettings.cs) c
 | `Telegram:BotToken` | @BotFather. Send your bot `/start` so it can message you |
 | `Telegram:ApproverUserId` | Your numeric Telegram user ID; only this account can approve |
 | `Buffer:AccessToken`, `Buffer:OrganizationId`, `Buffer:ChannelId` | Buffer. The queries that list the IDs are in the comments on `BufferSettings` in `AppSettings.cs` |
+| `Auth0:Domain`, `Auth0:ClientId` | Your Auth0 application's settings, see [Login](#login). The domain goes in without `https://`. Neither is a secret, and no client secret is needed |
 
 `AppMode` is `Development` (no jobs run) or `Production`. **A server must set it to `Production`**, for example with the environment variable `AppMode=Production`, or nothing is ever posted.
 
 The daily time (`Carousel:Cron`, `Carousel:TimeZone`) and other non-secret settings are in [appsettings.json](src/Sunnah.Api/appsettings.json). The default is 06:00 UTC. `SunnahSource:Collections` there lists the hadith collections to pick from; remove a line to stop using one. So is each service's address (`BaseUrl`, `GraphqlUrl`, `UploadUrl`); the same name in user secrets overrides it.
+
+## Login
+
+Every page except the health checks and `/logout` needs a sign-in through [Auth0](https://auth0.com). **The app lets in every account in the Auth0 tenant, so nobody else may be able to create one.** Step 3 takes care of that.
+
+1. Use a tenant only for this app. In a shared one, users of your other apps could sign in here too.
+2. Create an application of type **Regular Web Application**. In its settings:
+   - Allowed Callback URLs: `https://localhost:7299/callback`
+   - Allowed Logout URLs: `https://localhost:7299/hangfire`
+   - Advanced Settings > Grant Types: **Implicit** is ticked
+
+   When the app gets another address, add the same two paths for it.
+3. Close sign-up:
+   - Authentication > Database > your connection: turn on **Disable Sign Ups**.
+   - Authentication > Social: turn Google, and any other, off for this application. Otherwise anyone with a Google account gets in.
+4. Create your own user under User Management > Users, with a strong password.
+
+You stay signed in for 14 days, renewed as you use the app. Removing a user in Auth0 doesn't end a session they already have.
 
 ## Commands
 
@@ -102,9 +125,9 @@ The daily time (`Carousel:Cron`, `Carousel:TimeZone`) and other non-secret setti
 | `GET /drafts/{id}` | One draft with its text, slides and change requests. Image links last 15 minutes |
 | `POST /drafts/today` | Queues today's run. It waits while jobs are off |
 
-These only answer requests from the same machine. In development, `/scalar` shows their docs and lets you try them.
+In development, `/scalar` shows their docs and lets you try them.
 
-While it runs, `/hangfire` shows the jobs (local requests only), `/health/live` shows the process is up, and `/health/ready` shows it can reach the database.
+While it runs, `/hangfire` shows the jobs and `/logout` signs you out. `/health/live` shows the process is up and `/health/ready` shows it can reach the database; these two open without signing in.
 
 ## Architecture
 

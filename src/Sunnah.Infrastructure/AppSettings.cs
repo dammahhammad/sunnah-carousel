@@ -22,6 +22,8 @@ public sealed class AppSettings
     [ValidateObjectMembers] public TelegramSettings Telegram { get; set; } = new();
 
     [ValidateObjectMembers] public BufferSettings Buffer { get; set; } = new();
+
+    [ValidateObjectMembers] public Auth0Settings Auth0 { get; set; } = new();
 }
 
 public enum AppMode
@@ -109,4 +111,14 @@ public sealed class BufferSettings
 
     [Required, Url] public string GraphqlUrl { get; set; } = string.Empty;
     [Required, Url] public string UploadUrl { get; set; } = string.Empty;
+}
+
+/// <summary>The sign-in page. Neither value is a secret, and no client secret is needed.</summary>
+public sealed class Auth0Settings
+{
+    /// <summary>For example <c>your-tenant.eu.auth0.com</c>.</summary>
+    [Required, RegularExpression("[A-Za-z0-9.-]+", ErrorMessage = "Auth0:Domain must be just the host name, without https:// or a slash.")]
+    public string Domain { get; set; } = string.Empty;
+
+    [Required] public string ClientId { get; set; } = string.Empty;
 }
