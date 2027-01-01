@@ -21,7 +21,6 @@ public sealed class DraftEndpointsTests : IAsyncLifetime
     private readonly IJobQueue _jobs = Substitute.For<IJobQueue>();
     private readonly HttpClient _http = new();
     private WebApplication _app = null!;
-    private IPAddress? _pretendCallerIs;
 
     public async Task InitializeAsync()
     {
@@ -34,11 +33,6 @@ public sealed class DraftEndpointsTests : IAsyncLifetime
         builder.Services.AddOpenApi().AddDraftEndpoints();
 
         _app = builder.Build();
-        _app.Use((context, next) =>
-        {
-            if (_pretendCallerIs is not null) context.Connection.RemoteIpAddress = _pretendCallerIs;
-            return next(context);
-        });
         _app.MapOpenApi();
         _app.MapDraftEndpoints();
         await _app.StartAsync();
@@ -105,18 +99,6 @@ public sealed class DraftEndpointsTests : IAsyncLifetime
 
         (await _http.PostAsync("/drafts/today", null)).StatusCode.Should().Be(HttpStatusCode.Conflict);
         _jobs.DidNotReceive().EnqueueDailyCarousel();
-    }
-
-    [Fact]
-    public async Task Requests_from_another_machine_are_refused()
-    {
-        _pretendCallerIs = IPAddress.Parse("203.0.113.5");
-
-        (await _http.GetAsync("/drafts")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await _http.GetAsync($"/drafts/{Guid.NewGuid()}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await _http.PostAsync("/drafts/today", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        _drafts.ReceivedCalls().Should().BeEmpty();
-        _jobs.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]

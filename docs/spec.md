@@ -65,13 +65,17 @@ Slides are uploaded to Buffer, then one `createPost` call adds the carousel to t
 | Definitely not created | Retried by the job |
 | Unknown (timeout, 5xx, unreadable) | `Failed`, and a notice asking for a manual check |
 
-### Local API
+### Web pages and API
+
+Everything needs a sign-in through Auth0, on every machine, except `/health/live`, `/health/ready` and `/logout`. An address added later needs one too, unless it is marked open. Signed-out requests are sent to Auth0's page and come back to the address they asked for. `/` leads to `/hangfire`.
+
+The app doesn't check who signed in: every account in the Auth0 tenant gets in. Access therefore depends on sign-up, including social logins, staying closed in Auth0 ([setup](../README.md#login)).
+
+A sign-in lasts 14 days, renewed with use, and survives closing the browser. Removing a user in Auth0 doesn't end a session they already have. `/logout` ends both the app's session and Auth0's.
 
 `GET /drafts` and `GET /drafts/{id}` show drafts. `POST /drafts/today` queues the same job as the daily schedule, or returns 409 if today's draft is already past `Drafting`. A failed or rejected draft counts, so a day can't be restarted this way.
 
 There is no endpoint to approve or publish: that only happens in Telegram.
-
-There is no login. Requests from other machines get 403, the same rule as the Hangfire dashboard. A reverse proxy or tunnel on the same machine defeats that rule.
 
 ### Status changes
 
@@ -97,7 +101,7 @@ Publishing         → Published | Failed
 - **Domain tests:** the status table, the hadith split, value object limits.
 - **Application tests:** handlers with substituted interfaces, focused on the guarantees above.
 - **Infrastructure tests:** mapping to and from vendor formats, the slide template, and that every database query can be turned into SQL. They make no network calls.
-- **Api tests:** the endpoints over local HTTP, with the database, storage and job queue substituted.
+- **Api tests:** the endpoints and the sign-in over local HTTP, with the database, storage, job queue and Auth0 substituted.
 - **Not automated:** database behaviour, real rendering and real vendor calls. The first full run covers these by hand.
 
 ## Success criteria for V1

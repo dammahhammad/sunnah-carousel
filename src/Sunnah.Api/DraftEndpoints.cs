@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
@@ -22,10 +21,7 @@ internal static class DraftEndpoints
 
     public static void MapDraftEndpoints(this IEndpointRouteBuilder app)
     {
-        var drafts = app.MapGroup("/drafts")
-            .WithTags("Drafts")
-            .AddEndpointFilter(LocalRequestsOnly)
-            .ProducesProblem(StatusCodes.Status403Forbidden);
+        var drafts = app.MapGroup("/drafts").WithTags("Drafts");
 
         drafts.MapGet("/", ListAsync).WithSummary("List the most recent drafts, newest first");
         drafts.MapGet("/{id:guid}", GetAsync).WithSummary("Get one draft with its slides and change requests")
@@ -64,21 +60,6 @@ internal static class DraftEndpoints
 
         jobs.EnqueueDailyCarousel();
         return TypedResults.Accepted((string?)null);
-    }
-
-    /// <summary>
-    /// Same rule as the Hangfire dashboard. A reverse proxy or tunnel on this machine makes every request look local,
-    /// so real authentication has to come before either.
-    /// </summary>
-    private static async ValueTask<object?> LocalRequestsOnly(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
-    {
-        var connection = context.HttpContext.Connection;
-        var isLocal = connection.RemoteIpAddress is { } remote
-            && (IPAddress.IsLoopback(remote) || remote.Equals(connection.LocalIpAddress));
-
-        return isLocal
-            ? await next(context)
-            : TypedResults.Problem("Only requests from this machine are allowed.", statusCode: StatusCodes.Status403Forbidden);
     }
 
     private static DraftDetails ToDetails(CarouselDraft d, IObjectStorage storage) => new(
