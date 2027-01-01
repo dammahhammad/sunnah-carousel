@@ -19,7 +19,10 @@ public static class DependencyInjection
             .Validate(o => TimeZoneInfo.TryFindSystemTimeZoneById(o.TimeZone, out _), "Carousel:TimeZone is not a known time zone.")
             .ValidateOnStart();
 
+        services.AddScoped<HadithPicker>();
         services.AddScoped<StartDailyCarouselHandler>();
+        services.AddScoped<RequestHadithApprovalHandler>();
+        services.AddScoped<CreateStoryboardHandler>();
         services.AddScoped<GenerateAssetsHandler>();
         services.AddScoped<ReviseCarouselHandler>();
         services.AddScoped<ProcessApprovalReplyHandler>();

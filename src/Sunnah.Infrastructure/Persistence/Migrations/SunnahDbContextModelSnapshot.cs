@@ -18,7 +18,7 @@ namespace Sunnah.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.23")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -103,6 +103,11 @@ namespace Sunnah.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("publish_requested_at");
 
+                    b.PrimitiveCollection<string[]>("RejectedHadithKeys")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("rejected_hadith_keys");
+
                     b.Property<int>("Revision")
                         .HasColumnType("integer")
                         .HasColumnName("revision");
@@ -132,7 +137,7 @@ namespace Sunnah.Infrastructure.Persistence.Migrations
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Hadith", "Sunnah.Domain.Carousels.CarouselDraft.Hadith#Hadith", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Hadith", "Sunnah.Domain.Carousels.CarouselDraft.Hadith#Hadith", b1 =>
                         {
                             b1.IsRequired();
 
@@ -146,7 +151,7 @@ namespace Sunnah.Infrastructure.Persistence.Migrations
                                 .HasColumnType("text")
                                 .HasColumnName("hadith_text");
 
-                            b1.ComplexProperty<Dictionary<string, object>>("Citation", "Sunnah.Domain.Carousels.CarouselDraft.Hadith#Hadith.Citation#HadithCitation", b2 =>
+                            b1.ComplexProperty(typeof(Dictionary<string, object>), "Citation", "Sunnah.Domain.Carousels.CarouselDraft.Hadith#Hadith.Citation#HadithCitation", b2 =>
                                 {
                                     b2.IsRequired();
 
@@ -207,7 +212,7 @@ namespace Sunnah.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "UpdatedAt")
                         .HasDatabaseName("ix_carousel_drafts_status_updated_at")
-                        .HasFilter("status IN ('Drafting', 'GeneratingAssets', 'RevisionRequested', 'Approved', 'Publishing', 'PendingApproval')");
+                        .HasFilter("status IN ('PendingHadithApproval', 'HadithRejected', 'Drafting', 'GeneratingAssets', 'RevisionRequested', 'Approved', 'Publishing', 'PendingApproval')");
 
                     b.ToTable("carousel_drafts", (string)null);
                 });
@@ -259,7 +264,7 @@ namespace Sunnah.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("user_tags");
 
-                    b.ComplexProperty<Dictionary<string, object>>("Content", "Sunnah.Domain.Carousels.Slide.Content#SlideContent", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Content", "Sunnah.Domain.Carousels.Slide.Content#SlideContent", b1 =>
                         {
                             b1.IsRequired();
 

@@ -29,11 +29,17 @@ public sealed class CarouselDraft
     /// <summary><see cref="HadithCitation.Key"/>, unique across drafts so a hadith is never posted twice.</summary>
     public string HadithKey { get; private set; } = string.Empty;
 
+    /// <summary>Keys of the hadith the approver refused for this day, so they never come back.</summary>
+    public string[] RejectedHadithKeys { get; private set; } = [];
+
     public StyleProfile Style { get; private set; } = null!;
     public Caption? Caption { get; private set; }
     public IReadOnlyList<Slide> Slides => _slides;
     public IReadOnlyList<RevisionRequest> RevisionRequests => _revisionRequests;
+
+    /// <summary>The message with the buttons now waiting for an answer, about the hadith or about the preview.</summary>
     public string? ApprovalMessageId { get; private set; }
+
     public DateTimeOffset? PublishRequestedAt { get; private set; }
     public string? ExternalPostId { get; private set; }
     public string? FailureReason { get; private set; }
@@ -47,13 +53,19 @@ public sealed class CarouselDraft
     public string? LatestFeedback =>
         _revisionRequests.Where(r => r.Revision == Revision).Select(r => r.Feedback).LastOrDefault();
 
+    /// <summary>1 for the day's first hadith, 2 for its replacement, and so on; the hadith buttons carry it.</summary>
+    public int HadithAttempt => RejectedHadithKeys.Length + 1;
+
+    /// <summary>Hook, hadith part(s), reflection and source.</summary>
+    public int SlideCount => Hadith.SplitIntoParts().Count + 3;
+
     public IEnumerable<Slide> OrderedSlides => _slides.OrderBy(s => s.Index);
 
     public static CarouselDraft Create(DateOnly scheduledFor, Hadith hadith, StyleProfile style) => new()
     {
         Id = Guid.CreateVersion7(),
         ScheduledFor = scheduledFor,
-        Status = DraftStatus.Drafting,
+        Status = DraftStatus.PendingHadithApproval,
         Revision = 1,
         Hadith = hadith,
         HadithKey = hadith.Citation.Key,
@@ -61,6 +73,22 @@ public sealed class CarouselDraft
     };
 
     // ---- Pipeline (throws on misuse) ----
+
+    public void MarkHadithSent(string approvalMessageId)
+    {
+        RequireStatus(DraftStatus.PendingHadithApproval, nameof(MarkHadithSent));
+        ApprovalMessageId = approvalMessageId;
+    }
+
+    /// <summary>Swaps in another hadith after a refusal. It still has to be sent to the approver.</summary>
+    public void ReplaceHadith(Hadith hadith)
+    {
+        Require(DraftStatus.HadithRejected, DraftStatus.PendingHadithApproval);
+        RejectedHadithKeys = [.. RejectedHadithKeys, HadithKey];
+        Hadith = hadith;
+        HadithKey = hadith.Citation.Key;
+        TransitionTo(DraftStatus.PendingHadithApproval);
+    }
 
     /// <summary>Lays out the slides from the first storyboard. Fails if the LLM output doesn't fit the slide limits.</summary>
     public Result ApplyStoryboard(Storyboard storyboard, IReadOnlyList<InstagramUserTag> userTags)
@@ -165,6 +193,10 @@ public sealed class CarouselDraft
 
     // ---- Approver input (Result) ----
 
+    public Result AcceptHadith(int attempt) => DecideHadith(attempt, DraftStatus.Drafting);
+
+    public Result RejectHadith(int attempt) => DecideHadith(attempt, DraftStatus.HadithRejected);
+
     public Result Approve(int revision) => Decide(revision, DraftStatus.Approved);
 
     public Result Reject(int revision) => Decide(revision, DraftStatus.Rejected);
@@ -180,6 +212,14 @@ public sealed class CarouselDraft
 
         _revisionRequests.Add(new RevisionRequest(Revision, feedback, at));
         TransitionTo(DraftStatus.RevisionRequested);
+        return Result.Success();
+    }
+
+    private Result DecideHadith(int attempt, DraftStatus decision)
+    {
+        if (Status != DraftStatus.PendingHadithApproval || attempt != HadithAttempt) return CarouselErrors.HadithAlreadyDecided;
+        ApprovalMessageId = null;
+        TransitionTo(decision);
         return Result.Success();
     }
 
@@ -205,9 +245,8 @@ public sealed class CarouselDraft
     private Result<List<SlideSpec>> BuildSlideSpecs(Storyboard storyboard)
     {
         var parts = Hadith.SplitIntoParts();
-        var expected = parts.Count + 3; // hook + hadith part(s) + reflection + source
-        if (storyboard.Scenes.Count != expected)
-            return CarouselErrors.SceneCountMismatch(expected, storyboard.Scenes.Count);
+        if (storyboard.Scenes.Count != SlideCount)
+            return CarouselErrors.SceneCountMismatch(SlideCount, storyboard.Scenes.Count);
 
         var contents = new List<(SlideRole Role, Result<SlideContent> Content)>
         {

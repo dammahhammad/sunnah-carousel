@@ -19,6 +19,26 @@ public sealed class StartDailyCarouselJob(StartDailyCarouselHandler handler)
         JobRunner.RunAsync(() => handler.HandleAsync(ct), context, Retries, e => handler.GiveUpAsync(e, ct));
 }
 
+public sealed class RequestHadithApprovalJob(RequestHadithApprovalHandler handler, FailDraftHandler failDraft)
+{
+    public const int Retries = 3;
+
+    [AutomaticRetry(Attempts = Retries)]
+    [DisableConcurrentExecution(timeoutInSeconds: 600)]
+    public Task RunAsync(Guid draftId, PerformContext? context, CancellationToken ct) =>
+        JobRunner.RunAsync(() => handler.HandleAsync(draftId, ct), context, Retries, e => failDraft.HandleAsync(draftId, e.Message, ct));
+}
+
+public sealed class CreateStoryboardJob(CreateStoryboardHandler handler, FailDraftHandler failDraft)
+{
+    public const int Retries = 3;
+
+    [AutomaticRetry(Attempts = Retries)]
+    [DisableConcurrentExecution(timeoutInSeconds: 600)]
+    public Task RunAsync(Guid draftId, PerformContext? context, CancellationToken ct) =>
+        JobRunner.RunAsync(() => handler.HandleAsync(draftId, ct), context, Retries, e => failDraft.HandleAsync(draftId, e.Message, ct));
+}
+
 public sealed class GenerateAssetsJob(GenerateAssetsHandler handler, FailDraftHandler failDraft)
 {
     public const int Retries = 3;
@@ -88,6 +108,8 @@ internal static class JobRunner
 internal sealed class HangfireJobQueue(IBackgroundJobClient jobs) : IJobQueue
 {
     public void EnqueueDailyCarousel() => jobs.Enqueue<StartDailyCarouselJob>(j => j.RunAsync(null, CancellationToken.None));
+    public void EnqueueHadithApproval(Guid draftId) => jobs.Enqueue<RequestHadithApprovalJob>(j => j.RunAsync(draftId, null, CancellationToken.None));
+    public void EnqueueStoryboard(Guid draftId) => jobs.Enqueue<CreateStoryboardJob>(j => j.RunAsync(draftId, null, CancellationToken.None));
     public void EnqueueGenerateAssets(Guid draftId) => jobs.Enqueue<GenerateAssetsJob>(j => j.RunAsync(draftId, null, CancellationToken.None));
     public void EnqueueRevise(Guid draftId) => jobs.Enqueue<ReviseCarouselJob>(j => j.RunAsync(draftId, null, CancellationToken.None));
     public void EnqueuePublish(Guid draftId) => jobs.Enqueue<PublishCarouselJob>(j => j.RunAsync(draftId, null, CancellationToken.None));

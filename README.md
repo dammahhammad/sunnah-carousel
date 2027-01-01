@@ -1,6 +1,6 @@
 # Sunnah
 
-Creates a hadith carousel for Instagram every day, sends it to you on Telegram for approval, and publishes it through Buffer once you approve.
+Picks a hadith every day and asks you on Telegram whether to use it. If you accept, it creates an Instagram carousel, sends you the preview for approval, and publishes it through Buffer once you approve. If you reject the hadith, it sends another one.
 
 Each carousel has four or five 1080×1350 slides: a hook, the hadith word for word, a short reflection, and the source. An LLM writes the hook, reflection and caption. It never writes the hadith text.
 

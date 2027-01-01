@@ -18,6 +18,8 @@ Warnings are errors in every project.
 - Keep hadith wording out of the LLM's reach. The domain places the source text; no prompt, schema or revision path may write it ([ADR-002](docs/decisions/002-llm-never-writes-hadith-text.md)).
 - Return `Result` for expected failures (vendor errors, stale taps, bad LLM output). Throw only for bugs.
 - Update [docs/spec.md](docs/spec.md) in the same change when behaviour changes. Add an ADR when a decision would be expensive to reverse.
+- Follow SOLID and current C# practice, in the fewest lines that stay readable: reuse what exists, map or decide each thing in one place, and add no layer, option or parameter without a present need.
+- Review your own diff for duplication, leftovers and overstated docs before handing it over.
 - Say plainly when code hasn't been compiled or run.
 
 **Ask first**

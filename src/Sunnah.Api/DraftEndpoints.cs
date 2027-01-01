@@ -27,7 +27,7 @@ internal static class DraftEndpoints
         drafts.MapGet("/{id:guid}", GetAsync).WithSummary("Get one draft with its slides and change requests")
             .ProducesProblem(StatusCodes.Status404NotFound);
         drafts.MapPost("/today", StartTodayAsync).WithSummary("Start today's carousel now")
-            .WithDescription("Queues the same job as the daily schedule. Returns 409 when today's draft is already past the first step.")
+            .WithDescription("Queues the same job as the daily schedule. Returns 409 when today already has a draft.")
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
@@ -52,9 +52,9 @@ internal static class DraftEndpoints
     private static async Task<Results<Accepted, ProblemHttpResult>> StartTodayAsync(
         ICarouselDraftRepository drafts, IJobQueue jobs, IOptions<CarouselOptions> options, TimeProvider time, CancellationToken ct)
     {
-        // The job itself skips a draft past Drafting; saying so here beats accepting a request that does nothing.
+        // The job itself does nothing when today has a draft; saying so here beats accepting a request that does nothing.
         var today = await drafts.GetForDateAsync(options.Value.Today(time), ct);
-        if (today is not null && today.Status != DraftStatus.Drafting)
+        if (today is not null)
             return TypedResults.Problem(
                 $"Today's draft {today.Id} already exists and is {today.Status}.", statusCode: StatusCodes.Status409Conflict);
 

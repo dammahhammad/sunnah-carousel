@@ -4,34 +4,40 @@ This describes what the system does now. Change it in the same commit as the beh
 
 ## Objective
 
-Publish one authentic hadith a day as an Instagram carousel, with a few seconds of human effort: look at the preview, then approve it, reject it, or reply with changes.
+Publish one authentic hadith a day as an Instagram carousel, with a few seconds of human effort: accept a hadith, look at the preview, then approve it, reject it, or reply with changes.
 
 The user is one person, the approver, who runs the system and owns the Instagram account.
 
 ## Guarantees
 
-These matter more than any feature. Tests cover all four, except that the unique indexes in the last one have not been tested against a real database.
+These matter more than any feature. Tests cover all five, except that the unique indexes in the fourth have not been tested against a real database.
 
 1. **The hadith is word for word.** The hadith slides, joined together, equal the source text exactly (whitespace aside). The LLM has no field to write it in, and the draft throws if the texts differ.
 2. **Nothing is posted without approval** of the revision that will be posted. Buttons on an older preview are refused.
 3. **Nothing is posted twice.** When it can't be known whether a post was created, the draft fails and the approver is asked to check Buffer.
-4. **One draft per day, and no hadith repeats.** Unique database indexes enforce both.
+4. **One draft per day, and no hadith repeats.** Unique database indexes enforce both. A hadith the approver rejected is remembered on its draft and never offered again.
+5. **Nothing is generated for a hadith the approver hasn't accepted.** Gemini isn't called before that.
 
 ## Behaviour
 
 ### Daily run
 
-1. At `Carousel:Cron` in `Carousel:TimeZone`, the `daily-carousel` job looks for today's draft. If one exists and is past `Drafting`, it stops.
+1. At `Carousel:Cron` in `Carousel:TimeZone`, the `daily-carousel` job looks for today's draft. If one exists, it stops.
 2. It takes a random hadith from a random collection in `SunnahSource:Collections` (all 18 on sunnahsource.org), up to `MaxHadithAttempts` (10) times. It skips a hadith that:
-   - was used before;
+   - was used or rejected before;
    - has a grade other than sahih or hasan (ungraded ones pass);
    - doesn't fit the slides.
 
    If none fits, it sends a notice and there is no carousel that day. If sunnahsource.org itself fails or refuses the key, the job is retried, then the approver is told why.
-3. Gemini writes the hook, reflection, call to action, caption, and a scene and alt text for each slide.
-4. A Gemini image model draws the backgrounds, Playwright renders the slides, and both are stored in R2. Progress is saved, so a retry only redoes what is missing.
+3. Telegram gets the hadith as text, word for word, with its source, grade, length and number of slides, and two buttons:
+   - **Use this hadith:** the carousel is made, from step 4 on.
+   - **Reject:** another hadith is picked and sent for the same day, as often as needed. If none can be found, the draft fails and the approver is told.
+
+   Without an answer, nothing is made or posted for that day. The buttons keep working on later days.
+4. Gemini writes the hook, reflection, call to action, caption, and a scene and alt text for each slide.
+5. A Gemini image model draws the backgrounds, Playwright renders the slides, and both are stored in R2. Progress is saved, so a retry only redoes what is missing.
    Google is asked to log both Gemini steps (`store: true`), so the requests can be read in AI Studio. That only works with billing turned on.
-5. Telegram gets the slides as an album, then the caption with Approve and Reject buttons.
+6. Telegram gets the slides as an album, then the caption with Approve and Reject buttons.
 
 ### Slides
 
@@ -50,10 +56,13 @@ Only `Telegram:ApproverUserId` is listened to. Each Telegram update is processed
 
 | Reply | Result |
 |---|---|
+| Use this hadith | The carousel is made |
+| Reject, on a hadith | Another hadith is sent |
 | Approve | Publishing starts |
-| Reject | The draft ends; nothing is posted that day |
-| Any text | Taken as change requests. The storyboard is revised, only changed slides are regenerated, and a new preview is sent |
-| A button on an old or already decided preview | Nothing changes; a message says why |
+| Reject, on a preview | The draft ends; nothing is posted that day |
+| Text in reply to a hadith still waiting for an answer | Nothing changes; a message points to the buttons |
+| Any other text | Taken as change requests. The storyboard is revised, only changed slides are regenerated, and a new preview is sent |
+| A button on an old or already decided hadith or preview | Nothing changes; a message says why |
 
 ### Publish
 
@@ -73,20 +82,24 @@ The app doesn't check who signed in: every account in the Auth0 tenant gets in. 
 
 A sign-in lasts 14 days, renewed with use, and survives closing the browser. Removing a user in Auth0 doesn't end a session they already have. `/logout` ends both the app's session and Auth0's.
 
-`GET /drafts` and `GET /drafts/{id}` show drafts. `POST /drafts/today` queues the same job as the daily schedule, or returns 409 if today's draft is already past `Drafting`. A failed or rejected draft counts, so a day can't be restarted this way.
+`GET /drafts` and `GET /drafts/{id}` show drafts. `POST /drafts/today` queues the same job as the daily schedule, or returns 409 if today already has a draft. A failed or rejected draft counts, so a day can't be restarted this way.
 
-There is no endpoint to approve or publish: that only happens in Telegram.
+There is no endpoint to accept a hadith, approve or publish: that only happens in Telegram.
 
 ### Status changes
 
 ```
-Drafting           → GeneratingAssets | Failed
-GeneratingAssets   → PendingApproval  | Failed
-PendingApproval    → Approved | Rejected | RevisionRequested
-RevisionRequested  → GeneratingAssets | Failed
-Approved           → Publishing
-Publishing         → Published | Failed
+PendingHadithApproval → Drafting | HadithRejected | Failed
+HadithRejected        → PendingHadithApproval | Failed
+Drafting              → GeneratingAssets | Failed
+GeneratingAssets      → PendingApproval  | Failed
+PendingApproval       → Approved | Rejected | RevisionRequested
+RevisionRequested     → GeneratingAssets | Failed
+Approved              → Publishing
+Publishing            → Published | Failed
 ```
+
+A draft starts in `PendingHadithApproval`. `HadithRejected` means a replacement is being picked.
 
 `Published`, `Rejected` and `Failed` are final. Any other change throws.
 
@@ -94,7 +107,7 @@ Publishing         → Published | Failed
 
 - Jobs only run when `AppMode` is `Production`; the default is `Development`. While they are off, the app still listens to Telegram, and anything queued waits. When jobs are turned on, a missed daily run starts at once and unfinished jobs continue.
 - Failed jobs are retried by Hangfire. When retries run out, the draft fails and the approver is told.
-- Every 15 minutes, a sweeper resumes drafts that haven't moved for 30 minutes. A draft stuck in `Drafting` is failed instead.
+- Every 15 minutes, a sweeper resumes drafts that haven't moved for 30 minutes. Drafts waiting for the approver are left alone, unless the hadith never reached Telegram.
 
 ## Testing strategy
 

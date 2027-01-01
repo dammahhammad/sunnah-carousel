@@ -29,7 +29,7 @@ internal sealed class CarouselDraftConfiguration : IEntityTypeConfiguration<Caro
         b.HasIndex(d => d.ApprovalMessageId).IsUnique();
         b.HasIndex(d => d.ExternalPostId).IsUnique();
         b.HasIndex(d => new { d.Status, d.UpdatedAt })
-            .HasFilter("status IN ('Drafting', 'GeneratingAssets', 'RevisionRequested', 'Approved', 'Publishing', 'PendingApproval')");
+            .HasFilter("status IN ('PendingHadithApproval', 'HadithRejected', 'Drafting', 'GeneratingAssets', 'RevisionRequested', 'Approved', 'Publishing', 'PendingApproval')");
 
         b.ComplexProperty(d => d.Hadith, h =>
         {
@@ -69,6 +69,8 @@ internal sealed class CarouselDraftConfiguration : IEntityTypeConfiguration<Caro
 
         b.Ignore(d => d.CanFail);
         b.Ignore(d => d.LatestFeedback);
+        b.Ignore(d => d.HadithAttempt);
+        b.Ignore(d => d.SlideCount);
         b.Ignore(d => d.OrderedSlides);
     }
 }

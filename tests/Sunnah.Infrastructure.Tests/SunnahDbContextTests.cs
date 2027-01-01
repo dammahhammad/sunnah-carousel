@@ -25,13 +25,34 @@ public class SunnahDbContextTests
         draft.UpdatedAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
     }
 
+    [Fact]
+    public void Replacing_the_hadith_is_seen_as_a_change_to_save()
+    {
+        using var db = new SunnahDbContext(
+            new DbContextOptionsBuilder<SunnahDbContext>().UseNpgsql("Host=unused").Options, TimeProvider.System);
+        var draft = PickedDraft();
+        db.Drafts.Add(draft);
+        db.ChangeTracker.AcceptAllChanges();
+        draft.RejectHadith(1);
+        draft.ReplaceHadith(Hadith.Create(Citation("2"), null, "Another text.").Value);
+
+        db.ChangeTracker.DetectChanges();
+
+        var entry = db.Entry(draft);
+        entry.ComplexProperty(d => d.Hadith).Property(h => h.Text).IsModified.Should().BeTrue();
+        entry.Property(d => d.RejectedHadithKeys).IsModified.Should().BeTrue();
+    }
+
+    private static HadithCitation Citation(string number) =>
+        HadithCitation.Create("nawawi40", "40 Hadith an-Nawawi", number, null, null, $"https://sunnah.com/nawawi40:{number}").Value;
+
+    private static CarouselDraft PickedDraft() => CarouselDraft.Create(
+        new DateOnly(2026, 1, 1), Hadith.Create(Citation("1"), null, "Sample text.").Value, StyleProfile.Create("style", 1, "{scene}", null).Value);
+
     private static CarouselDraft StoryboardedDraft()
     {
-        var citation = HadithCitation.Create("nawawi40", "40 Hadith an-Nawawi", "1", null, null, "https://sunnah.com/nawawi40:1").Value;
-        var draft = CarouselDraft.Create(
-            new DateOnly(2026, 1, 1),
-            Hadith.Create(citation, null, "Sample text.").Value,
-            StyleProfile.Create("style", 1, "{scene}", null).Value);
+        var draft = PickedDraft();
+        draft.AcceptHadith(1).IsSuccess.Should().BeTrue();
         var scenes = Enumerable.Range(0, 4).Select(_ => SlideScene.Create("A lamp", "A lamp").Value).ToList();
         draft.ApplyStoryboard(Storyboard.Create("Hook", "Reflection", "Save this", Caption.Create("Caption").Value, scenes).Value, [])
             .IsSuccess.Should().BeTrue();

@@ -26,13 +26,15 @@ internal sealed class CarouselDraftRepository(SunnahDbContext db) : ICarouselDra
     public Task<bool> IsHadithUsedAsync(HadithCitation citation, CancellationToken ct)
     {
         var key = citation.Key;
-        return db.Drafts.AnyAsync(d => d.HadithKey == key, ct);
+        return db.Drafts.AnyAsync(d => d.HadithKey == key || d.RejectedHadithKeys.Contains(key), ct);
     }
 
     public async Task<IReadOnlyList<StuckDraft>> GetStuckAsync(DateTimeOffset olderThan, CancellationToken ct) =>
         await db.Drafts
             .Where(d => d.UpdatedAt < olderThan
-                && (d.Status == DraftStatus.Drafting
+                && ((d.Status == DraftStatus.PendingHadithApproval && d.ApprovalMessageId == null) // never reached the approver
+                    || d.Status == DraftStatus.HadithRejected
+                    || d.Status == DraftStatus.Drafting
                     || d.Status == DraftStatus.GeneratingAssets
                     || d.Status == DraftStatus.RevisionRequested
                     || d.Status == DraftStatus.Approved

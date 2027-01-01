@@ -28,8 +28,19 @@ internal static class TestData
             Caption.Create("Today's hadith. — Riyad as-Salihin 1").Value, scenes).Value;
     }
 
-    public static CarouselDraft Drafting(Hadith? hadith = null) =>
-        CarouselDraft.Create(new DateOnly(2026, 12, 25), hadith ?? ShortHadith(), Style());
+    public static CarouselDraft PendingHadithApproval(Hadith? hadith = null)
+    {
+        var draft = CarouselDraft.Create(new DateOnly(2026, 12, 25), hadith ?? ShortHadith(), Style());
+        draft.MarkHadithSent("50");
+        return draft;
+    }
+
+    public static CarouselDraft Drafting(Hadith? hadith = null)
+    {
+        var draft = PendingHadithApproval(hadith);
+        draft.AcceptHadith(1).IsSuccess.Should().BeTrue();
+        return draft;
+    }
 
     public static CarouselDraft GeneratingAssets(Hadith? hadith = null)
     {

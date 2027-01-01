@@ -7,6 +7,8 @@ public static class DraftTransitions
 {
     private static readonly FrozenDictionary<DraftStatus, DraftStatus[]> Allowed = new Dictionary<DraftStatus, DraftStatus[]>
     {
+        [DraftStatus.PendingHadithApproval] = [DraftStatus.Drafting, DraftStatus.HadithRejected, DraftStatus.Failed],
+        [DraftStatus.HadithRejected] = [DraftStatus.PendingHadithApproval, DraftStatus.Failed],
         [DraftStatus.Drafting] = [DraftStatus.GeneratingAssets, DraftStatus.Failed],
         [DraftStatus.GeneratingAssets] = [DraftStatus.PendingApproval, DraftStatus.Failed],
         [DraftStatus.PendingApproval] = [DraftStatus.Approved, DraftStatus.Rejected, DraftStatus.RevisionRequested],

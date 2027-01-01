@@ -12,9 +12,12 @@ public interface ICarouselDraftRepository
     Task<CarouselDraft?> GetForDateAsync(DateOnly date, CancellationToken ct);
     Task<CarouselDraft?> GetByApprovalMessageIdAsync(string messageId, CancellationToken ct);
     Task<CarouselDraft?> GetLatestPendingAsync(CancellationToken ct);
+    /// <summary>Whether any draft has this hadith, or had it and the approver rejected it.</summary>
     Task<bool> IsHadithUsedAsync(HadithCitation citation, CancellationToken ct);
 
-    /// <summary>Drafts in a working status that haven't changed since <paramref name="olderThan"/>.</summary>
+    /// <summary>
+    /// Drafts that wait for a job, not for the approver, and haven't changed since <paramref name="olderThan"/>.
+    /// </summary>
     Task<IReadOnlyList<StuckDraft>> GetStuckAsync(DateTimeOffset olderThan, CancellationToken ct);
 
     /// <summary>The latest drafts by date, newest first, without loading their slides.</summary>
@@ -81,6 +84,11 @@ public static class PersistenceErrors
 public interface IJobQueue
 {
     void EnqueueDailyCarousel();
+
+    /// <summary>Sends the draft's hadith to the approver, first replacing it if it was rejected.</summary>
+    void EnqueueHadithApproval(Guid draftId);
+
+    void EnqueueStoryboard(Guid draftId);
     void EnqueueGenerateAssets(Guid draftId);
     void EnqueueRevise(Guid draftId);
     void EnqueuePublish(Guid draftId);

@@ -92,9 +92,9 @@ public sealed class DraftEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Start_today_is_refused_when_todays_draft_is_already_under_way()
+    public async Task Start_today_is_refused_when_today_already_has_a_draft()
     {
-        var draft = TestDrafts.PendingApproval();
+        var draft = TestDrafts.Drafting();
         _drafts.GetForDateAsync(Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(draft);
 
         (await _http.PostAsync("/drafts/today", null)).StatusCode.Should().Be(HttpStatusCode.Conflict);

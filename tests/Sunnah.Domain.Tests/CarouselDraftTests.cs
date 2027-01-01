@@ -7,6 +7,49 @@ namespace Sunnah.Domain.Tests;
 public class CarouselDraftTests
 {
     [Fact]
+    public void A_new_draft_cannot_be_storyboarded_before_its_hadith_is_accepted()
+    {
+        var draft = TestData.PendingHadithApproval();
+
+        var act = () => draft.ApplyStoryboard(TestData.StoryboardFor(draft.Hadith), []);
+
+        act.Should().Throw<InvalidDraftTransitionException>();
+        draft.AcceptHadith(1).IsSuccess.Should().BeTrue();
+        draft.Status.Should().Be(DraftStatus.Drafting);
+    }
+
+    [Fact]
+    public void A_rejected_hadith_is_replaced_and_remembered()
+    {
+        var draft = TestData.PendingHadithApproval();
+        draft.RejectHadith(1).IsSuccess.Should().BeTrue();
+        draft.Status.Should().Be(DraftStatus.HadithRejected);
+
+        draft.ReplaceHadith(TestData.LongHadith());
+
+        draft.Status.Should().Be(DraftStatus.PendingHadithApproval);
+        draft.Hadith.Should().Be(TestData.LongHadith());
+        draft.HadithKey.Should().Be("riyadussalihin:2");
+        draft.RejectedHadithKeys.Should().Equal("riyadussalihin:1");
+        draft.ApprovalMessageId.Should().BeNull("the new hadith hasn't been sent yet");
+    }
+
+    [Fact]
+    public void Buttons_on_a_replaced_or_decided_hadith_change_nothing()
+    {
+        var draft = TestData.PendingHadithApproval();
+        draft.RejectHadith(1);
+        draft.ReplaceHadith(TestData.LongHadith());
+
+        draft.AcceptHadith(1).Error.Code.Should().Be("Carousel.HadithAlreadyDecided");
+        draft.Status.Should().Be(DraftStatus.PendingHadithApproval);
+
+        draft.AcceptHadith(2).IsSuccess.Should().BeTrue();
+        draft.RejectHadith(2).Error.Code.Should().Be("Carousel.HadithAlreadyDecided");
+        draft.Status.Should().Be(DraftStatus.Drafting);
+    }
+
+    [Fact]
     public void Storyboard_lays_out_hook_hadith_reflection_source_with_verbatim_text()
     {
         var draft = TestData.GeneratingAssets(TestData.LongHadith());

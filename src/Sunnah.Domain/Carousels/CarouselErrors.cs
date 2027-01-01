@@ -32,6 +32,14 @@ public static class CarouselErrors
     public static Error InvalidStyle(string reason) => Error.Validation("Style.Invalid", reason);
     public static Error InvalidFeedback(string reason) => Error.Validation("Revision.InvalidFeedback", reason);
 
+    public static readonly Error HadithAlreadyDecided = Error.Conflict(
+        "Carousel.HadithAlreadyDecided", "That hadith has already been decided on. Use the buttons on the latest message.");
+
+    public const string NoSuitableHadithCode = "Hadith.NoneSuitable";
+
+    public static Error NoSuitableHadith(int attempts) =>
+        Error.Failure(NoSuitableHadithCode, $"No suitable hadith found after {attempts} tries.");
+
     public static Error StaleRevision(int requested, int current) => Error.Conflict(
         "Carousel.StaleRevision",
         $"That preview is revision {requested}, but the latest is revision {current}. Use the buttons on the latest preview.");
